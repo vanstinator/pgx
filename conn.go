@@ -42,6 +42,11 @@ type ConnConfig struct {
 	// on a per query basis by passing a [QueryExecMode] as the first query argument.
 	DefaultQueryExecMode QueryExecMode
 
+	// QueryRewriter rewrites every query sent by Exec, Query, QueryRow, and SendBatch that does not pass its own
+	// [QueryRewriter] as the first query argument. It runs after the tracer's start hook, so it receives the context
+	// that hook returned.
+	QueryRewriter QueryRewriter
+
 	createdByParseConfig bool // Used to enforce created by ParseConfig rule.
 }
 
@@ -514,6 +519,10 @@ optionLoop:
 		}
 	}
 
+	if queryRewriter == nil {
+		queryRewriter = c.config.QueryRewriter
+	}
+
 	if queryRewriter != nil {
 		sql, arguments, err = queryRewriter.RewriteQuery(ctx, c, sql, arguments)
 		if err != nil {
@@ -794,6 +803,10 @@ optionLoop:
 		}
 	}
 
+	if queryRewriter == nil {
+		queryRewriter = c.config.QueryRewriter
+	}
+
 	if queryRewriter != nil {
 		var err error
 		originalSQL := sql
@@ -982,6 +995,10 @@ func (c *Conn) SendBatch(ctx context.Context, b *Batch) (br BatchResults) {
 			default:
 				break optionLoop
 			}
+		}
+
+		if queryRewriter == nil {
+			queryRewriter = c.config.QueryRewriter
 		}
 
 		if queryRewriter != nil {
